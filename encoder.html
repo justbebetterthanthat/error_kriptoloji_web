@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Error Kriptolojisi - Encoder Interface</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col items-center justify-center p-6">
+
+    <div class="max-w-3xl w-full bg-slate-800 rounded-xl p-8 shadow-2xl border border-slate-700">
+        <h1 class="text-3xl font-extrabold text-indigo-400 mb-2">🔒 Error Kriptolojisi: Encoder</h1>
+        
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium mb-1">Gizlenecek Gizli Mesaj (veya Kyber Verisi):</label>
+                <input type="text" id="secretMessage" placeholder="Örn: Gizli Veri 123" 
+                       class="w-full bg-slate-950 border border-slate-600 rounded p-2.5 text-white focus:outline-none focus:border-indigo-500">
+            </div>
+            <button onclick="generateLogs()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold p-2.5 rounded transition cursor-pointer">
+                Log Verisi Oluştur ve Gizle
+            </button>
+        </div>
+
+        <div id="resultArea" class="mt-8 space-y-4 hidden">
+            <div class="flex justify-between items-center">
+                <h3 class="text-lg font-bold text-green-400">⚡ Üretilen Sahte Log Dünyası:</h3>
+                <button onclick="downloadLogFile()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-1.5 rounded text-sm transition cursor-pointer">
+                    📥 .txt Olarak İndir
+                </button>
+            </div>
+            <pre id="logOutput" class="bg-slate-950 p-4 rounded border border-slate-700 h-64 overflow-y-auto text-xs font-mono text-slate-300 whitespace-pre-wrap"></pre>
+        </div>
+    </div>
+
+    <script>
+        const LOG_LEVEL_0 = [
+            "[ERROR] Connection timed out: Port 80 unreachable.",
+            "[ERROR] DNS lookup failed for upstream service.",
+            "[ERROR] Packet loss detected (Retry: 3).",
+            "[ERROR] Remote host closed connection unexpectedly."
+        ];
+
+        const LOG_LEVEL_1 = [
+            "[CRITICAL] Memory access violation at 0x8F4A.",
+            "[CRITICAL] Kernel panic: Process unexpected exit.",
+            "[CRITICAL] Segmentation fault in thread_main.",
+            "[CRITICAL] Buffer overflow detected at runtime."
+        ];
+
+        const NOISE_LOGS = [
+            "[INFO] Scheduled system maintenance checking...",
+            "[INFO] Cache cleared successfully.",
+            "[WARNING] High latency in auxiliary bus.",
+            "[DEBUG] Variable dump: NULL response."
+        ];
+
+        let generatedLogsText = "";
+
+        // String veriyi bit dizisine (0-1) çevirme
+        function textToBits(text) {
+            return Array.from(new TextEncoder().encode(text))
+                .map(byte => byte.toString(2).padStart(8, '0'))
+                .join('');
+        }
+
+        function generateLogs() {
+            const message = document.getElementById("secretMessage").value;
+            if (!message) { alert("Lütfen bir mesaj girin!"); return; }
+
+            const bits = textToBits(message);
+            let logs = [];
+            let currentTime = new Date(Date.now() - 24 * 60 * 60 * 1000); // 1 gün öncesinden başlat
+
+            for (let bit of bits) {
+                // Zamanı ilerlet
+                currentTime.setTime(currentTime.getTime() + Math.random() * 1500 + 1000);
+                let timestamp = currentTime.toISOString().replace('T', ' ').substring(0, 19);
+
+                // %25 ihtimalle Gürültü (Noise Injection)
+                if (Math.random() < 0.25) {
+                    let noise = NOISE_LOGS[Math.floor(Math.random() * NOISE_LOGS.length)];
+                    logs.push(`${timestamp} ${noise}`);
+                    currentTime.setTime(currentTime.getTime() + Math.random() * 200);
+                    timestamp = currentTime.toISOString().replace('T', ' ').substring(0, 19);
+                }
+
+                // Veri Gizleme Katmanı
+                if (bit === '0') {
+                    let logMsg = LOG_LEVEL_0[Math.floor(Math.random() * LOG_LEVEL_0.length)];
+                    logs.push(`${timestamp} ${logMsg}`);
+                } else {
+                    let logMsg = LOG_LEVEL_1[Math.floor(Math.random() * LOG_LEVEL_1.length)];
+                    logs.push(`${timestamp} ${logMsg}`);
+                }
+            }
+
+            // Kapanış imzası
+            currentTime.setTime(currentTime.getTime() + 1000);
+            logs.push(`${currentTime.toISOString().replace('T', ' ').substring(0, 19)} [EMERGENCY] SYSTEM SHUTDOWN INITIATED.`);
+
+            generatedLogsText = logs.join("\n");
+            document.getElementById("logOutput").textContent = generatedLogsText;
+            document.getElementById("resultArea").classList.remove("hidden");
+        }
+
+        // Üretilen logları txt olarak indirme fonksiyonu
+        function downloadLogFile() {
+            const blob = new Blob([generatedLogsText], { type: "text/plain" });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = "system_error_logs.txt";
+            link.click();
+        }
+    </script>
+</body>
+</html>

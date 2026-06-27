@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Error Kriptolojisi - Decoder Interface</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-slate-900 text-slate-100 min-h-screen flex flex-col items-center justify-center p-6">
+
+    <div class="max-w-3xl w-full bg-slate-800 rounded-xl p-8 shadow-2xl border border-slate-700">
+        <h1 class="text-3xl font-extrabold text-teal-400 mb-2">🔓 Error Kriptolojisi: Decoder</h1>
+        <p class="text-slate-400 mb-6 text-sm">Oluşturulan sahte log dosyasındaki gizli verileri ayıklayın ve temizleyin.</p>
+        
+        <div class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium mb-1">Log Dosyası Yükleyin (.txt):</label>
+                <input type="file" id="logFile" accept=".txt"
+                       class="w-full bg-slate-950 border border-slate-600 rounded p-2 text-white file:mr-4 file:py-1 file:px-4 file:rounded file:border-0 file:text-sm file:bg-teal-600 file:text-white hover:file:bg-teal-700 cursor-pointer">
+            </div>
+            <div class="text-center text-xs text-slate-500 font-bold">-- VEYA --</div>
+            <div>
+                <label class="block text-sm font-medium mb-1">Log Metnini Buraya Yapıştırın:</label>
+                <textarea id="logText" rows="5" placeholder="Log satırlarını buraya yapıştırabilirsiniz..."
+                          class="w-full bg-slate-950 border border-slate-600 rounded p-2.5 text-white font-mono text-xs focus:outline-none focus:border-teal-500"></textarea>
+            </div>
+            <button onclick="processLogs()" class="w-full bg-teal-600 hover:bg-teal-700 text-white font-semibold p-2.5 rounded transition cursor-pointer">
+                Analiz Et ve Gizli Mesajı Çöz
+            </button>
+        </div>
+
+        <div id="analysisResult" class="mt-8 p-5 bg-slate-950 rounded border border-slate-700 space-y-3 hidden">
+            <h3 class="text-xl font-bold text-teal-400">📊 Analiz Sonuçları:</h3>
+            <div class="grid grid-cols-2 gap-4 text-sm">
+                <div class="bg-slate-900 p-3 rounded">📋 Toplam Taranan Satır: <span id="statTotal" class="font-bold text-white">0</span></div>
+                <div class="bg-slate-900 p-3 rounded">🧹 Temizlenen Gürültü: <span id="statNoise" class="font-bold text-amber-400">0 satır</span></div>
+            </div>
+            <div>
+                <span class="text-xs font-semibold text-slate-400 block mb-1">Ayrıştırılan Ham Veri (Bits):</span>
+                <div id="statBits" class="bg-slate-900 p-2 rounded font-mono text-xs text-slate-300 break-all"></div>
+            </div>
+            <div class="mt-4 p-4 bg-teal-950 border border-teal-800 rounded">
+                <span class="text-xs font-bold text-teal-400 uppercase tracking-wider block">✅ ÇÖZÜLEN GİZLİ MESAJ:</span>
+                <p id="decodedMessage" class="text-xl font-extrabold text-white mt-1"></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Bit dizisini tekrar yazıya çeviren fonksiyon
+        function bitsToText(bits) {
+            try {
+                let bytes = [];
+                for (let i = 0; i < bits.length; i += 8) {
+                    bytes.push(parseInt(bits.substr(i, 8), 2));
+                }
+                return new TextDecoder().decode(new Uint8Array(bytes));
+            } catch (e) {
+                return "Çözme Hatası: Bozuk veri dizilimi.";
+            }
+        }
+
+        function processLogs() {
+            const fileInput = document.getElementById("logFile");
+            const textArea = document.getElementById("logText");
+
+            // Dosya yüklenmişse dosyayı oku, yoksa textarea'yı oku
+            if (fileInput.files.length > 0) {
+                const file = fileInput.files[0];
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    decode(e.target.result);
+                };
+                reader.readAsText(file);
+            } else {
+                decode(textArea.value);
+            }
+        }
+
+        function decode(logContent) {
+            if (!logContent.trim()) { alert("Lütfen analiz için log verisi sağlayın!"); return; }
+
+            let extractedBits = "";
+            let processedLines = 0;
+            let noiseIgnored = 0;
+
+            const lines = logContent.split("\n");
+
+            for (let line of lines) {
+                if (!line.trim()) continue;
+                processedLines++;
+
+                // Filtreleme Katmanı (INFO, WARNING, DEBUG atlanır)
+                if (line.includes("[INFO]") || line.includes("[WARNING]") || line.includes("[DEBUG]")) {
+                    noiseIgnored++;
+                    continue;
+                }
+
+                // De-mapping (Kripto Ayıklama Katmanı)
+                if (line.includes("[ERROR]")) {
+                    extractedBits += "0";
+                } else if (line.includes("[CRITICAL]")) {
+                    if (!line.includes("SYSTEM SHUTDOWN") && !line.includes("SYSTEM HALTED")) {
+                        extractedBits += "1";
+                    }
+                }
+            }
+
+            const finalMessage = extractedBits ? bitsToText(extractedBits) : "Anlamlı veri bulunamadı.";
+
+            // UI Güncelleme
+            document.getElementById("statTotal").textContent = processedLines;
+            document.getElementById("statNoise").textContent = noiseIgnored + " satır";
+            document.getElementById("statBits").textContent = extractedBits.length > 50 ? extractedBits.substring(0, 50) + "..." : extractedBits;
+            document.getElementById("decodedMessage").textContent = finalMessage;
+            document.getElementById("analysisResult").classList.remove("hidden");
+        }
+    </script>
+</body>
+</html>
